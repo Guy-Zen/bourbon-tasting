@@ -1,0 +1,14 @@
+{
+  "name": "bourbon-blind-tasting",
+  "version": "1.0.0",
+  "description": "Blind bourbon tasting web app",
+  "scripts": {
+    "build": "cd client && npm install && npm run build",
+    "start": "node server/index.js",
+    "dev": "concurrently \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
+    "install:all": "npm install && npm install --prefix server && npm install --prefix client"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
