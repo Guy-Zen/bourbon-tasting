@@ -11,13 +11,13 @@ async function seed() {
   }
 
   const users = [
-    { username: 'organizer', password: 'bourbon2024', role: 'organizer' },
-    { username: 'taster1', password: 'taster1pass', role: 'taster' },
-    { username: 'taster2', password: 'taster2pass', role: 'taster' },
-    { username: 'taster3', password: 'taster3pass', role: 'taster' },
-    { username: 'taster4', password: 'taster4pass', role: 'taster' },
-    { username: 'taster5', password: 'taster5pass', role: 'taster' },
-    { username: 'taster6', password: 'taster6pass', role: 'taster' },
+    { username: 'organizer', password: 'o1', role: 'organizer' },
+    { username: 'taster1', password: 't1', role: 'taster' },
+    { username: 'taster2', password: 't2', role: 'taster' },
+    { username: 'taster3', password: 't3', role: 'taster' },
+    { username: 'taster4', password: 't4', role: 'taster' },
+    { username: 'taster5', password: 't5', role: 'taster' },
+    { username: 'taster6', password: 't6', role: 'taster' },
   ];
 
   const insert = db.prepare(
