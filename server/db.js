@@ -1,7 +1,12 @@
 const Database = require('better-sqlite3');
 const path = require('path');
 
-const DB_PATH = path.join(__dirname, 'bourbon.db');
+const fs = require('fs');
+if (process.env.NODE_ENV === 'production' && !process.env.DB_PATH) {
+  throw new Error('Set DB_PATH to a persistent Railway volume before starting V2');
+}
+const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'bourbon.db');
+fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
 const db = new Database(DB_PATH);
 
