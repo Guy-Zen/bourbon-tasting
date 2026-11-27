@@ -9,7 +9,7 @@ router.post('/', requireAuth, (req, res) => {
   const { bourbon_id, rating, notes } = req.body;
 
   if (!bourbon_id) return res.status(400).json({ error: 'bourbon_id required' });
-  if (rating == null || rating < 1 || rating > 10) {
+  if (!Number.isInteger(rating) || rating < 1 || rating > 10) {
     return res.status(400).json({ error: 'Rating must be between 1 and 10' });
   }
 
@@ -45,9 +45,10 @@ router.post('/', requireAuth, (req, res) => {
 // Get my scores for a round
 router.get('/my/:roundId', requireAuth, (req, res) => {
   const scores = db.prepare(`
-    SELECT s.*, b.anonymous_label, b.real_name
+    SELECT s.*, b.anonymous_label, CASE WHEN r.status = 'revealed' THEN b.real_name ELSE NULL END AS real_name
     FROM scores s
     JOIN bourbons b ON s.bourbon_id = b.id
+    JOIN tasting_rounds r ON r.id = b.round_id
     WHERE b.round_id = ? AND s.user_id = ?
   `).all(req.params.roundId, req.user.id);
 
