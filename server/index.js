@@ -26,7 +26,18 @@ if (!IS_PROD) {
   }));
 }
 
-app.use(express.json());
+app.disable('x-powered-by');
+app.use(express.json({limit:'32kb'}));
+app.use('/api',(req,res,next)=>{res.set('Cache-Control','no-store');next()});
+const attempts=new Map();
+app.use(['/api/login','/api/guest'],(req,res,next)=>{
+ if(req.method!=='POST')return next();
+ const now=Date.now(),key=req.ip;
+ for(const [k,v] of attempts)if(v.until<=now)attempts.delete(k);
+ const item=attempts.get(key)||{n:0,until:now+60000};
+ if(item.n>=20)return res.status(429).json({error:'Too many attempts; try again in a minute'});
+ item.n++;attempts.set(key,item);next();
+});
 
 // API routes
 app.use('/api', authRoutes);
@@ -49,9 +60,11 @@ if (IS_PROD) {
 
 async function start() {
   await seed();
+  require('./backup').start();
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`🚀 Server running on http://0.0.0.0:${PORT}`);
   });
 }
 
-start().catch(e=>{console.error(e.message);process.exit(1)});
+if(require.main===module)start().catch(e=>{console.error(e.message);process.exit(1)});
+module.exports=app;

@@ -11,7 +11,7 @@ router.post('/', requireAuth, (req, res) => {
   if(!p.canHost(req.user))return res.status(403).json({error:'Host authorization required'});
   if(!Number.isInteger(member_limit)||member_limit<0||member_limit>4||!Number.isInteger(guest_limit)||guest_limit<0||guest_limit>8||member_limit+guest_limit<1||typeof host_tastes!=='boolean'||(host_tastes&&(p.kind(req.user)==='member'?member_limit:guest_limit)===0))return res.status(400).json({error:'Invalid attendance limits'});
 
-  if (!name?.trim()) return res.status(400).json({ error: 'Round name required' });
+  if (typeof name!=="string" || !name.trim() || name.length>150) return res.status(400).json({ error: 'Round name required' });
 
   const result = db.prepare(
     "INSERT INTO tasting_rounds (name,status,host_id,host_tastes,member_limit,guest_limit) VALUES (?,'setup',?,?,?,?)"
@@ -27,7 +27,7 @@ router.get('/active', requireAuth, (req, res) => {
     "SELECT * FROM tasting_rounds WHERE status IN ('active', 'revealed') ORDER BY CASE WHEN status='active' THEN 0 ELSE 1 END, created_at DESC, id DESC LIMIT 1"
   ).get();
 
-  if (!round) return res.json({ round: null });
+  if (!round || !require('../participation').canRead(req.user,round)) return res.json({ round: null });
 
   const bourbons = db.prepare('SELECT * FROM bourbons WHERE round_id = ?').all(round.id);
 
@@ -81,6 +81,7 @@ router.post('/:id/reveal', requireHost, (req, res) => {
   if (round.status !== 'active') return res.status(400).json({ error: 'Round must be active to reveal' });
 
   db.prepare("UPDATE tasting_rounds SET status = 'revealed' WHERE id = ?").run(round.id);
+  require('../backup').backup().catch(e=>console.error('Backup failed:',e.message));
   const updated = db.prepare('SELECT * FROM tasting_rounds WHERE id = ?').get(round.id);
   res.json(updated);
 });
@@ -90,6 +91,7 @@ router.get('/:id/results', requireAuth, (req, res) => {
   const round = db.prepare('SELECT * FROM tasting_rounds WHERE id = ?').get(req.params.id);
   if (!round) return res.status(404).json({ error: 'Round not found' });
 
+  if(!require('../participation').canRead(req.user,round))return res.status(403).json({error:'Event access required'});
   // Only organizer can see results before reveal
   if (round.status !== 'revealed' && !require('../participation').isHost(req.user,round)) {
     return res.status(403).json({ error: 'Results not yet revealed' });

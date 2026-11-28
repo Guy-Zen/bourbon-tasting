@@ -9,7 +9,7 @@ const LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 // Add a bourbon to a round (organizer only)
 router.post('/', requireHost, (req, res) => {
   const { real_name } = req.body;
-  if (!real_name?.trim()) return res.status(400).json({ error: 'Bourbon name required' });
+  if (typeof real_name!=='string'||!real_name.trim()||real_name.length>150) return res.status(400).json({ error: 'Bourbon name required' });
 
   const round = db.prepare('SELECT * FROM tasting_rounds WHERE id = ?').get(req.params.id);
   if (!round) return res.status(404).json({ error: 'Round not found' });
@@ -61,6 +61,7 @@ router.get('/', requireAuth, (req, res) => {
 
   const bourbons = db.prepare('SELECT * FROM bourbons WHERE round_id = ? ORDER BY id ASC').all(round.id);
 
+  if(!require('../participation').canRead(req.user,round))return res.status(403).json({error:'Event access required'});
   // Tasters only see anonymous labels (unless revealed)
   if (!require('../participation').isHost(req.user,round) && round.status !== 'revealed') {
     return res.json(bourbons.map(b => ({

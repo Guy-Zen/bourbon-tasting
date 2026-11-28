@@ -14,3 +14,10 @@ function join(round,user){
  db.prepare('INSERT INTO attendance VALUES(?,?,?)').run(round.id,user.id,k);return null;
 }
 module.exports={kind,isHost,canHost,join};
+
+module.exports.canRead=function(user,round){
+ if(!round)return false;
+ if(user.role==='organizer'||round.host_id===user.id)return true;
+ if(db.prepare('SELECT 1 FROM attendance WHERE round_id=? AND user_id=?').get(round.id,user.id))return true;
+ return round.status==='active'&&module.exports.kind(user)==='member';
+};

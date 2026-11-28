@@ -50,7 +50,7 @@ const crypto = require('crypto');
 router.post('/guest', async (req,res,next)=>{
  try {
  const {name='',code,host=false}=req.body;
- if(typeof name!=='string' || name.length>60 || typeof code!=='string' || !(host===true?process.env.GUEST_HOST_CODE:process.env.GUEST_CODE) || (host===true?code!==process.env.GUEST_HOST_CODE:code!==process.env.GUEST_CODE)) return res.status(403).json({error:'Invalid guest access code or name'});
+ if(typeof host!=='boolean'||typeof name!=='string' || name.length>60 || typeof code!=='string' || !(host===true?process.env.GUEST_HOST_CODE:process.env.GUEST_CODE) || (host===true?code!==process.env.GUEST_HOST_CODE:code!==process.env.GUEST_CODE)) return res.status(403).json({error:'Invalid guest access code or name'});
  if(host===true && (!process.env.GUEST_HOST_CODE || code!==process.env.GUEST_HOST_CODE))return res.status(403).json({error:'Invalid host code'});
  const round=db.prepare("SELECT id FROM tasting_rounds WHERE status='active' ORDER BY id DESC LIMIT 1").get();
  if(!round&&!host) return res.status(409).json({error:'No active tasting'});
