@@ -26,6 +26,9 @@ router.post('/', requireAuth, (req, res) => {
     return res.status(400).json({ error: 'Round is not active — scoring is closed' });
   }
 
+  if(notes!=null&&typeof notes!=='string')return res.status(400).json({error:'Invalid notes'});
+  const issue=require('../participation').join(db.prepare('SELECT * FROM tasting_rounds WHERE id=?').get(bourbon.round_id),req.user);
+  if(issue)return res.status(409).json({error:issue});
   // Upsert score
   db.prepare(`
     INSERT INTO scores (bourbon_id, user_id, rating, notes, submitted_at)

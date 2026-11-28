@@ -3,6 +3,7 @@ import { api } from '../api.js';
 
 export default function Login({ onLogin }) {
   const [guest,setGuest]=useState(false);
+  const [guestHost,setGuestHost]=useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -14,7 +15,7 @@ export default function Login({ onLogin }) {
     setLoading(true);
     try {
       let result;
-      if(guest){const r=await fetch('/api/guest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:username.trim(),code:password})});result=await r.json();if(!r.ok)throw Error(result.error);}
+      if(guest){const r=await fetch('/api/guest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:username.trim(),code:password,host:guestHost})});result=await r.json();if(!r.ok)throw Error(result.error);}
       else result=await api.login(username.trim(),password);
       onLogin(result);
     } catch (err) {
@@ -44,6 +45,7 @@ export default function Login({ onLogin }) {
 
         {error && <div className="alert alert-error">{error}</div>}
 
+        {guest&&<label><input type="checkbox" checked={guestHost} onChange={e=>setGuestHost(e.target.checked)}/> Host a tasting (host access code required)</label>}
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
           <div className="form-group">
             <label className="form-label">{guest?'Guest name (optional)':'Crusader code name'}</label>
@@ -59,7 +61,7 @@ export default function Login({ onLogin }) {
             />
           </div>
           <div className="form-group">
-            <label className="form-label">{guest?"Guest access code":"Password"}</label>
+            <label className="form-label">{guest?(guestHost?"Guest host code":"Guest access code"):"Password"}</label>
             <input
               className="form-input"
               type="password"

@@ -11,6 +11,7 @@ export default function OrganizerDashboard({ user, onRoundStatusChange }) {
   const [selectedRoundId, setSelectedRoundId] = useState(null);
 
   // Create round form
+  const [memberLimit,setMemberLimit]=useState(4),[guestLimit,setGuestLimit]=useState(8),[hostTastes,setHostTastes]=useState(true);
   const [newRoundName, setNewRoundName] = useState('');
   const [newBourbonName, setNewBourbonName] = useState('');
   const [setupRound, setSetupRound] = useState(null);
@@ -60,7 +61,7 @@ export default function OrganizerDashboard({ user, onRoundStatusChange }) {
     if (!newRoundName.trim()) return;
     setLoading(true);
     try {
-      const round = await api.createRound(newRoundName.trim());
+      const round = await api.createRound(newRoundName.trim(),{member_limit:memberLimit,guest_limit:guestLimit,host_tastes:hostTastes});
       setNewRoundName('');
       flash(`Round "${round.name}" created!`);
       await loadSetup(round.id);
@@ -139,7 +140,7 @@ export default function OrganizerDashboard({ user, onRoundStatusChange }) {
     }
   };
 
-  const allComplete = progress?.progress?.every(p => p.complete);
+  const allComplete = progress?.progress?.length>0 && progress.progress.every(p => p.complete);
 
   // ---- VIEWS ----
 
@@ -168,7 +169,7 @@ export default function OrganizerDashboard({ user, onRoundStatusChange }) {
 
           {setupBourbons.length === 0 ? (
             <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', textAlign: 'center', padding: '1rem' }}>
-              Add at least 2 bourbons to start the round
+              Add at least 1 whiskey to start the round
             </p>
           ) : (
             setupBourbons.map(b => (
@@ -206,16 +207,16 @@ export default function OrganizerDashboard({ user, onRoundStatusChange }) {
           <button
             className="btn btn-primary btn-lg"
             onClick={handleActivate}
-            disabled={loading || setupBourbons.length < 2}
+            disabled={loading || setupBourbons.length < 1}
             style={{ flex: 1 }}
           >
             {loading ? 'Activating…' : '🥃 Activate Round'}
           </button>
         </div>
 
-        {setupBourbons.length < 2 && (
+        {setupBourbons.length < 1 && (
           <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', textAlign: 'center', marginTop: '0.75rem' }}>
-            Add at least 2 bourbons to activate
+            Add at least 1 whiskey to activate
           </p>
         )}
       </main>
@@ -284,10 +285,10 @@ export default function OrganizerDashboard({ user, onRoundStatusChange }) {
           {/* Progress */}
           {progress && activeRound.status === 'active' && (
             <div>
-              <div className="section-title mb-sm">Taster Progress</div>
+              <div className="section-title mb-sm">Taster Progress — {progress.progress.length} joined</div>
               <div className="progress-list mb-md">
                 {progress.progress.map(p => (
-                  <div key={p.username} className={`progress-row${p.complete ? ' complete' : ''}`}>
+                  <div key={p.id} className={`progress-row${p.complete ? ' complete' : ''}`}>
                     <span className="progress-name">{p.username}</span>
                     <span className={`progress-status ${p.complete ? 'status-complete' : 'status-pending'}`}>
                       {p.complete
@@ -353,6 +354,9 @@ export default function OrganizerDashboard({ user, onRoundStatusChange }) {
               required
               autoFocus
             />
+            <label>Founding member seats <select value={memberLimit} onChange={e=>setMemberLimit(Number(e.target.value))}>{Array.from({length:5},(_,i)=><option key={i}>{i}</option>)}</select></label>
+            <label>Guest seats <select value={guestLimit} onChange={e=>setGuestLimit(Number(e.target.value))}>{Array.from({length:9},(_,i)=><option key={i}>{i}</option>)}</select></label>
+            <label><input type="checkbox" checked={hostTastes} onChange={e=>setHostTastes(e.target.checked)}/> Host tastes</label>
             <button type="submit" className="btn btn-primary" disabled={loading}>
               {loading ? '…' : 'Create'}
             </button>

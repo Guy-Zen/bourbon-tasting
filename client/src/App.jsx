@@ -6,6 +6,7 @@ import OrganizerDashboard from './components/OrganizerDashboard.jsx';
 import TasterDashboard from './components/TasterDashboard.jsx';
 
 export default function App() {
+  const [hostView,setHostView]=useState(false);
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeRoundStatus, setActiveRoundStatus] = useState(null);
@@ -83,7 +84,7 @@ export default function App() {
         </div>
         <div className="header-right">
           <span className="user-badge">
-            <span>{user.username}</span>
+            <span>{user.displayName||user.username}</span>
             {' '}· {user.role}
           </span>
           <button className="btn btn-ghost" onClick={handleLogout}>
@@ -92,8 +93,9 @@ export default function App() {
         </div>
       </header>
 
+      {(user.canHost||user.role==='organizer')&&<button className="btn btn-primary" onClick={()=>setHostView(!hostView)}>{hostView?'Switch to tasting':'Host a tasting'}</button>}
       <Archive user={user}/>
-      {user.role === 'organizer' ? (
+      {hostView ? (
         <OrganizerDashboard
           user={user}
           onRoundStatusChange={setActiveRoundStatus}

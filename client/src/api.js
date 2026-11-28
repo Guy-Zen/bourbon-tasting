@@ -33,7 +33,7 @@ export const api = {
   me: () => request('GET', '/me'),
 
   // Rounds
-  createRound: (name) => request('POST', '/rounds', { name }),
+  createRound: (name, settings={}) => request('POST', '/rounds', { name,...settings }),
   getRounds: () => request('GET', '/rounds'),
   getRound: (id) => request('GET', `/rounds/${id}`),
   getActiveRound: () => request('GET', '/rounds/active'),

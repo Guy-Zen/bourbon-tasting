@@ -74,4 +74,12 @@ CREATE TABLE IF NOT EXISTS votes (
  PRIMARY KEY(matchup_id,user_id)
 );
 `);
+const cols=db.prepare('PRAGMA table_info(tasting_rounds)').all().map(c=>c.name);
+for(const [name,definition] of Object.entries({host_id:'INTEGER REFERENCES users(id)',host_tastes:'INTEGER NOT NULL DEFAULT 1 CHECK(host_tastes IN (0,1))',member_limit:'INTEGER NOT NULL DEFAULT 4 CHECK(member_limit BETWEEN 0 AND 4)',guest_limit:'INTEGER NOT NULL DEFAULT 8 CHECK(guest_limit BETWEEN 0 AND 8)'})){
+ if(!cols.includes(name))db.exec('ALTER TABLE tasting_rounds ADD COLUMN '+name+' '+definition);
+}
+db.exec(`
+CREATE TABLE IF NOT EXISTS attendance(round_id INTEGER NOT NULL REFERENCES tasting_rounds(id),user_id INTEGER NOT NULL REFERENCES users(id),kind TEXT NOT NULL CHECK(kind IN ('member','guest')),PRIMARY KEY(round_id,user_id));
+CREATE TABLE IF NOT EXISTS guest_hosts(user_id INTEGER PRIMARY KEY REFERENCES users(id),display_name TEXT NOT NULL);
+`);
 module.exports = db;

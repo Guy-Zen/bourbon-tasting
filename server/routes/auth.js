@@ -32,7 +32,7 @@ router.post('/login', async (req, res) => {
 
   res.json({
     token,
-    user: { id: user.id, username: user.username, role: user.role },
+    user: { id: user.id, username: user.username, role: user.role,canHost:require('../participation').canHost(user) },
   });
 });
 
@@ -43,28 +43,29 @@ router.post('/logout', requireAuth, (req, res) => {
 });
 
 router.get('/me', requireAuth, (req, res) => {
-  res.json({ user: req.user });
+  res.json({ user: {...req.user,canHost:require('../participation').canHost(req.user)} });
 });
 
 const crypto = require('crypto');
 router.post('/guest', async (req,res,next)=>{
  try {
- const {name='',code}=req.body;
- if(typeof name!=='string' || name.length>60 || typeof code!=='string' || !process.env.GUEST_CODE || code!==process.env.GUEST_CODE) return res.status(403).json({error:'Invalid guest access code or name'});
+ const {name='',code,host=false}=req.body;
+ if(typeof name!=='string' || name.length>60 || typeof code!=='string' || !(host===true?process.env.GUEST_HOST_CODE:process.env.GUEST_CODE) || (host===true?code!==process.env.GUEST_HOST_CODE:code!==process.env.GUEST_CODE)) return res.status(403).json({error:'Invalid guest access code or name'});
+ if(host===true && (!process.env.GUEST_HOST_CODE || code!==process.env.GUEST_HOST_CODE))return res.status(403).json({error:'Invalid host code'});
  const round=db.prepare("SELECT id FROM tasting_rounds WHERE status='active' ORDER BY id DESC LIMIT 1").get();
- if(!round) return res.status(409).json({error:'No active tasting'});
+ if(!round&&!host) return res.status(409).json({error:'No active tasting'});
  const hash=await bcrypt.hash(crypto.randomBytes(32).toString('hex'),12);
  const token=uuidv4();
  const user=db.transaction(()=>{
- const count=db.prepare('SELECT COUNT(*) n FROM guest_profiles WHERE round_id=?').get(round.id).n;
+ const count=host?db.prepare('SELECT COUNT(*) n FROM guest_hosts').get().n:db.prepare('SELECT COUNT(*) n FROM guest_profiles WHERE round_id=?').get(round.id).n;
  const display=name.trim() || 'Guest '+(count+1);
  const username=display+' ['+crypto.randomUUID()+']';
  const id=db.prepare("INSERT INTO users(username,password_hash,role) VALUES(?,?,'taster')").run(username,hash).lastInsertRowid;
- db.prepare('INSERT INTO guest_profiles VALUES(?,?,?)').run(id,display,round.id);
+ if(host){db.prepare('INSERT INTO guest_hosts VALUES(?,?)').run(id,display)}else{db.prepare('INSERT INTO guest_profiles VALUES(?,?,?)').run(id,display,round.id);const issue=require('../participation').join(db.prepare('SELECT * FROM tasting_rounds WHERE id=?').get(round.id),{id,username});if(issue)throw Error(issue)}
  db.prepare('INSERT INTO sessions(user_id,token,expires_at) VALUES(?,?,?)').run(id,token,Math.floor(Date.now()/1000)+86400);
- return {id,username:display,role:'taster'};
+ return {id,username,displayName:display,role:'taster',canHost:host===true};
  })();
  res.json({token,user});
- } catch(e){next(e)}
+ } catch(e){if(e.message.startsWith('No guest seats')||e.message==='Tasting is not active')return res.status(409).json({error:e.message});next(e)}
 });
 module.exports = router;

@@ -16,6 +16,7 @@ function requireAuth(req, res, next) {
   req.user = {
     id: session.userId,
     username: session.username,
+    displayName: db.prepare('SELECT display_name FROM guest_profiles WHERE user_id=?').get(session.userId)?.display_name || db.prepare('SELECT display_name FROM guest_hosts WHERE user_id=?').get(session.userId)?.display_name || session.username,
     role: session.role,
   };
   next();
@@ -30,4 +31,11 @@ function requireOrganizer(req, res, next) {
   });
 }
 
-module.exports = { requireAuth, requireOrganizer };
+function requireHost(req,res,next){
+ requireAuth(req,res,()=>{
+ const r=db.prepare('SELECT * FROM tasting_rounds WHERE id=?').get(req.params.id||req.params.round);
+ if(!require('../participation').isHost(req.user,r))return res.status(403).json({error:'Event host access required'});
+ next();
+ });
+}
+module.exports = { requireAuth, requireOrganizer, requireHost };
