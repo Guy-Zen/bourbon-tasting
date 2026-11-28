@@ -26,6 +26,7 @@ router.post('/vote/:id',requireAuth,(req,res)=>{
 
  const m=db.prepare("SELECT m.* FROM matchups m JOIN tasting_rounds r ON r.id=m.round_id WHERE m.id=? AND r.status='active'").get(req.params.id);
  if(!m)return res.status(409).json({error:'Voting closed'});
+ if(db.prepare('SELECT 1 FROM bracket_games WHERE matchup_id=? AND winner_id IS NOT NULL').get(m.id))return res.status(409).json({error:'Bracket matchup is closed'});
  const g=db.prepare('SELECT round_id FROM guest_profiles WHERE user_id=?').get(req.user.id);
  if(g&&g.round_id!==m.round_id)return res.status(403).json({error:'Guest access belongs to another event'});
  if(!['A','B','tie'].includes(req.body.choice))return res.status(400).json({error:'Invalid choice'});
@@ -70,5 +71,43 @@ router.get('/rankings',requireAuth,(req,res)=>{
  return require('../elo').rank([...grouped.entries()].sort((a,b)=>a[0]-b[0]).map(([,m])=>({...m,result:m.total*2===m.n?.5:m.total*2>m.n?1:0})));
  };
  return res.json({combined:rankFor(()=>true),members:rankFor(v=>names.includes(v.participant)),guests:rankFor(v=>!names.includes(v.participant)),personal:rankFor(v=>v.user_id===req.user.id)});
+});
+const canRead=(u,id)=>require('../participation').canRead(u,db.prepare('SELECT * FROM tasting_rounds WHERE id=?').get(id));
+router.post('/bracket/:round/start',requireHost,(req,res)=>{
+ const id=Number(req.params.round);
+ if(!db.prepare("SELECT 1 FROM tasting_rounds WHERE id=? AND status='active'").get(id))return res.status(409).json({error:'Activate event first'});
+ try{require('../tournament').start(id);res.json({ok:true})}catch(e){res.status(409).json({error:e.message})}
+});
+router.post('/bracket/:round/advance',requireHost,(req,res)=>{
+ const id=Number(req.params.round);
+ if(!db.prepare("SELECT 1 FROM tasting_rounds WHERE id=? AND status='active'").get(id))return res.status(409).json({error:'Event closed'});
+ try{require('../tournament').advance(id);res.json({ok:true})}catch(e){res.status(409).json({error:e.message})}
+});
+router.get('/brackets',requireAuth,(req,res)=>{
+ const rows=db.prepare("SELECT t.*,r.name,r.status,r.host_id FROM tournaments t JOIN tasting_rounds r ON r.id=t.round_id").all().filter(t=>canRead(req.user,t.round_id));
+ res.json(rows.map(t=>({...t,champion:t.status==='revealed'?db.prepare('SELECT real_name FROM bourbons WHERE id=?').get(t.champion_id)?.real_name:null,games:db.prepare(`SELECT g.stage,g.slot,g.matchup_id,a.anonymous_label A,b.anonymous_label B,w.anonymous_label winner,CASE WHEN ?='revealed' THEN w.real_name END winner_name FROM bracket_games g JOIN bourbons a ON a.id=g.a LEFT JOIN bourbons b ON b.id=g.b LEFT JOIN bourbons w ON w.id=g.winner_id WHERE g.round_id=? ORDER BY g.stage,g.slot`).all(t.status,t.round_id)})));
+});
+router.get('/palate',requireAuth,(req,res)=>res.json(require('../analytics').palate(db.prepare(scoreSQL).all().filter(s=>canRead(req.user,s.round_id)))));
+router.get('/champions',requireAuth,(req,res)=>{
+ const live=db.prepare("SELECT t.round_id,r.name event,b.real_name whiskey FROM tournaments t JOIN tasting_rounds r ON r.id=t.round_id JOIN bourbons b ON b.id=t.champion_id WHERE r.status='revealed'").all().filter(x=>canRead(req.user,x.round_id));
+ const historical=(req.user.role==='organizer'||require('../participation').kind(req.user)==='member')?require('../historical').flatMap(e=>e.entries.filter(x=>x[2]===1).map(x=>({date:e.date,whiskey:x[0],proof:x[1]}))):[];
+ res.json({live,historical});
+});
+router.get('/event/:round/export.xlsx',requireHost,async(req,res,next)=>{
+ try{
+ const id=Number(req.params.round),r=db.prepare('SELECT * FROM tasting_rounds WHERE id=?').get(id);
+ if(r.status!=='revealed')return res.status(409).json({error:'Reveal event before export'});
+ const wb=new ExcelJS.Workbook();
+ const datasets=[
+ ['Event',[r]],
+ ['Whiskeys',db.prepare('SELECT * FROM bourbons WHERE round_id=?').all(id)],
+ ['Attendance',db.prepare('SELECT a.*,COALESCE(g.display_name,h.display_name,u.username) participant FROM attendance a JOIN users u ON u.id=a.user_id LEFT JOIN guest_profiles g ON g.user_id=u.id LEFT JOIN guest_hosts h ON h.user_id=u.id WHERE a.round_id=?').all(id)],
+ ['Scores',db.prepare(scoreSQL).all().filter(s=>s.round_id===id)],
+ ['Votes',db.prepare(voteSQL).all().filter(v=>v.round_id===id)],
+ ['Bracket',db.prepare('SELECT * FROM bracket_games WHERE round_id=?').all(id)]
+ ];
+ for(const [name,rows] of datasets){const sheet=wb.addWorksheet(name);if(rows.length){sheet.columns=Object.keys(rows[0]).map(key=>({header:key,key,width:24}));sheet.addRows(rows);sheet.getRow(1).font={bold:true}}}
+ res.attachment('Cask_Event_'+id+'.xlsx');res.send(Buffer.from(await wb.xlsx.writeBuffer()));
+ }catch(e){next(e)}
 });
 module.exports=router;

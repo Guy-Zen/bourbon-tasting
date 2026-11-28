@@ -80,6 +80,7 @@ router.post('/:id/reveal', requireHost, (req, res) => {
   if (!round) return res.status(404).json({ error: 'Round not found' });
   if (round.status !== 'active') return res.status(400).json({ error: 'Round must be active to reveal' });
 
+  if(db.prepare('SELECT 1 FROM tournaments WHERE round_id=? AND champion_id IS NULL').get(round.id))return res.status(409).json({error:'Finish the tournament before revealing'});
   db.prepare("UPDATE tasting_rounds SET status = 'revealed' WHERE id = ?").run(round.id);
   require('../backup').backup().catch(e=>console.error('Backup failed:',e.message));
   const updated = db.prepare('SELECT * FROM tasting_rounds WHERE id = ?').get(round.id);

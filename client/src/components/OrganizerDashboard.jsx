@@ -28,7 +28,7 @@ export default function OrganizerDashboard({ user, onRoundStatusChange }) {
         api.getActiveRound(),
       ]);
       setRounds(roundsData);
-      if (activeData.round) {
+      if (activeData.round && (user.role==='organizer'||activeData.round.host_id===user.id)) {
         setActiveRound(activeData.round);
         onRoundStatusChange(activeData.round.status);
         if (activeData.round.status === 'active' || activeData.round.status === 'revealed') {
@@ -42,7 +42,7 @@ export default function OrganizerDashboard({ user, onRoundStatusChange }) {
     } catch (err) {
       setError(err.message);
     }
-  }, [onRoundStatusChange]);
+  }, [onRoundStatusChange,user.id,user.role]);
 
   useEffect(() => {
     loadDashboard();

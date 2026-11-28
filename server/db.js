@@ -82,4 +82,8 @@ db.exec(`
 CREATE TABLE IF NOT EXISTS attendance(round_id INTEGER NOT NULL REFERENCES tasting_rounds(id),user_id INTEGER NOT NULL REFERENCES users(id),kind TEXT NOT NULL CHECK(kind IN ('member','guest')),PRIMARY KEY(round_id,user_id));
 CREATE TABLE IF NOT EXISTS guest_hosts(user_id INTEGER PRIMARY KEY REFERENCES users(id),display_name TEXT NOT NULL);
 `);
+db.exec(`
+CREATE TABLE IF NOT EXISTS tournaments(round_id INTEGER PRIMARY KEY REFERENCES tasting_rounds(id),stage INTEGER NOT NULL DEFAULT 1,champion_id INTEGER REFERENCES bourbons(id));
+CREATE TABLE IF NOT EXISTS bracket_games(round_id INTEGER NOT NULL REFERENCES tournaments(round_id),stage INTEGER NOT NULL,slot INTEGER NOT NULL,a INTEGER NOT NULL REFERENCES bourbons(id),b INTEGER REFERENCES bourbons(id),matchup_id INTEGER UNIQUE REFERENCES matchups(id),winner_id INTEGER REFERENCES bourbons(id),PRIMARY KEY(round_id,stage,slot));
+`);
 module.exports = db;
