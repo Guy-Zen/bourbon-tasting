@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api } from './api.js';
+import Archive from './components/Archive.jsx';
 import Login from './components/Login.jsx';
 import OrganizerDashboard from './components/OrganizerDashboard.jsx';
 import TasterDashboard from './components/TasterDashboard.jsx';
@@ -77,7 +78,7 @@ export default function App() {
 
       <header className="header">
         <div className="header-brand">
-          <span className="logo">Cask Crusaders</span>
+          <span className="logo">Cask Crusaders 2.0</span>
           <span className="tagline">Blind Bourbon Tasting</span>
         </div>
         <div className="header-right">
@@ -91,6 +92,7 @@ export default function App() {
         </div>
       </header>
 
+      <Archive user={user}/>
       {user.role === 'organizer' ? (
         <OrganizerDashboard
           user={user}

@@ -59,4 +59,19 @@ db.exec(`
   );
 `);
 
+db.exec(`
+CREATE TABLE IF NOT EXISTS guest_profiles (
+ user_id INTEGER PRIMARY KEY REFERENCES users(id), display_name TEXT NOT NULL, round_id INTEGER NOT NULL REFERENCES tasting_rounds(id)
+);
+CREATE TABLE IF NOT EXISTS matchups (
+ id INTEGER PRIMARY KEY, round_id INTEGER NOT NULL REFERENCES tasting_rounds(id),
+ a INTEGER NOT NULL REFERENCES bourbons(id), b INTEGER NOT NULL REFERENCES bourbons(id),
+ UNIQUE(round_id,a,b), CHECK(a<b)
+);
+CREATE TABLE IF NOT EXISTS votes (
+ matchup_id INTEGER NOT NULL REFERENCES matchups(id), user_id INTEGER NOT NULL REFERENCES users(id),
+ choice TEXT NOT NULL CHECK(choice IN ('A','B','tie')), submitted_at INTEGER NOT NULL DEFAULT(unixepoch()),
+ PRIMARY KEY(matchup_id,user_id)
+);
+`);
 module.exports = db;

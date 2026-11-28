@@ -11,7 +11,7 @@ const SESSION_TTL = 60 * 60 * 24 * 30;
 
 router.post('/login', async (req, res) => {
   const { username, password } = req.body;
-  if (!username || !password) {
+  if (typeof username !== 'string' || typeof password !== 'string' || !username || !password || Buffer.byteLength(password)>72) {
     return res.status(400).json({ error: 'Username and password required' });
   }
 
@@ -46,4 +46,25 @@ router.get('/me', requireAuth, (req, res) => {
   res.json({ user: req.user });
 });
 
+const crypto = require('crypto');
+router.post('/guest', async (req,res,next)=>{
+ try {
+ const {name='',code}=req.body;
+ if(typeof name!=='string' || name.length>60 || typeof code!=='string' || !process.env.GUEST_CODE || code!==process.env.GUEST_CODE) return res.status(403).json({error:'Invalid guest access code or name'});
+ const round=db.prepare("SELECT id FROM tasting_rounds WHERE status='active' ORDER BY id DESC LIMIT 1").get();
+ if(!round) return res.status(409).json({error:'No active tasting'});
+ const hash=await bcrypt.hash(crypto.randomBytes(32).toString('hex'),12);
+ const token=uuidv4();
+ const user=db.transaction(()=>{
+ const count=db.prepare('SELECT COUNT(*) n FROM guest_profiles WHERE round_id=?').get(round.id).n;
+ const display=name.trim() || 'Guest '+(count+1);
+ const username=display+' ['+crypto.randomUUID()+']';
+ const id=db.prepare("INSERT INTO users(username,password_hash,role) VALUES(?,?,'taster')").run(username,hash).lastInsertRowid;
+ db.prepare('INSERT INTO guest_profiles VALUES(?,?,?)').run(id,display,round.id);
+ db.prepare('INSERT INTO sessions(user_id,token,expires_at) VALUES(?,?,?)').run(id,token,Math.floor(Date.now()/1000)+86400);
+ return {id,username:display,role:'taster'};
+ })();
+ res.json({token,user});
+ } catch(e){next(e)}
+});
 module.exports = router;

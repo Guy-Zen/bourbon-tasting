@@ -33,6 +33,7 @@ app.use('/api', authRoutes);
 app.use('/api/rounds', roundRoutes);
 app.use('/api/rounds/:id/bourbons', bourbonRoutes);
 app.use('/api/scores', scoreRoutes);
+app.use('/api/v2', require('./routes/v2'));
 
 // Health check
 app.get('/api/health', (req, res) => res.json({ ok: true }));
@@ -53,4 +54,4 @@ async function start() {
   });
 }
 
-start().catch(console.error);
+start().catch(e=>{console.error(e.message);process.exit(1)});

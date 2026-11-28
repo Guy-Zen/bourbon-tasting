@@ -20,7 +20,7 @@ router.post('/', requireOrganizer, (req, res) => {
 // Get active round (any authenticated user)
 router.get('/active', requireAuth, (req, res) => {
   const round = db.prepare(
-    "SELECT * FROM tasting_rounds WHERE status IN ('active', 'revealed') ORDER BY created_at DESC LIMIT 1"
+    "SELECT * FROM tasting_rounds WHERE status IN ('active', 'revealed') ORDER BY CASE WHEN status='active' THEN 0 ELSE 1 END, created_at DESC, id DESC LIMIT 1"
   ).get();
 
   if (!round) return res.json({ round: null });
@@ -63,7 +63,7 @@ router.post('/:id/activate', requireOrganizer, (req, res) => {
   if (bourbons.length < 2) return res.status(400).json({ error: 'Add at least 2 bourbons before activating' });
 
   // Deactivate any other active rounds
-  db.prepare("UPDATE tasting_rounds SET status = 'setup' WHERE status = 'active'").run();
+  if(db.prepare("SELECT id FROM tasting_rounds WHERE status='active'").get()) return res.status(409).json({error:'Reveal the active round first'});
 
   db.prepare("UPDATE tasting_rounds SET status = 'active' WHERE id = ?").run(round.id);
   const updated = db.prepare('SELECT * FROM tasting_rounds WHERE id = ?').get(round.id);
@@ -95,9 +95,9 @@ router.get('/:id/results', requireAuth, (req, res) => {
 
   const results = bourbons.map(bourbon => {
     const scores = db.prepare(`
-      SELECT s.rating, s.notes, u.username
+      SELECT s.rating, s.notes, COALESCE(g.display_name,u.username) AS username
       FROM scores s
-      JOIN users u ON s.user_id = u.id
+      JOIN users u ON s.user_id = u.id LEFT JOIN guest_profiles g ON g.user_id=u.id
       WHERE s.bourbon_id = ?
     `).all(bourbon.id);
 

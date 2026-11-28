@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../api.js';
 
 export default function Login({ onLogin }) {
+  const [guest,setGuest]=useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -12,7 +13,9 @@ export default function Login({ onLogin }) {
     setError('');
     setLoading(true);
     try {
-      const result = await api.login(username.trim(), password);
+      let result;
+      if(guest){const r=await fetch('/api/guest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:username.trim(),code:password})});result=await r.json();if(!r.ok)throw Error(result.error);}
+      else result=await api.login(username.trim(),password);
       onLogin(result);
     } catch (err) {
       setError(err.message || 'Login failed');
@@ -37,25 +40,26 @@ export default function Login({ onLogin }) {
         </p>
 
         <div className="login-divider" />
+        <button type="button" className="btn btn-ghost" onClick={()=>{setGuest(!guest);setUsername("");setPassword("")}}>{guest?"Member sign in":"Join as guest"}</button>
 
         {error && <div className="alert alert-error">{error}</div>}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
           <div className="form-group">
-            <label className="form-label">Username</label>
+            <label className="form-label">{guest?'Guest name (optional)':'Crusader code name'}</label>
             <input
               className="form-input"
               type="text"
               autoComplete="username"
-              placeholder="organizer or taster1…"
+              placeholder={guest?"Leave blank for numbered guest":"Aftertaste Analyst / organizer"}
               value={username}
               onChange={e => setUsername(e.target.value)}
-              required
+              required={!guest}
               autoFocus
             />
           </div>
           <div className="form-group">
-            <label className="form-label">Password</label>
+            <label className="form-label">{guest?"Guest access code":"Password"}</label>
             <input
               className="form-input"
               type="password"
