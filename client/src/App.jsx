@@ -42,12 +42,14 @@ export default function App() {
 
   const handleLogin = ({ token, user }) => {
     localStorage.setItem('bourbon_token', token);
+    setHostView(false);
     setUser(user);
   };
 
   const handleLogout = async () => {
     try { await api.logout(); } catch {}
     localStorage.removeItem('bourbon_token');
+    setHostView(false);
     setUser(null);
     setActiveRoundStatus(null);
   };

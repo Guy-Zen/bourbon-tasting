@@ -86,4 +86,11 @@ db.exec(`
 CREATE TABLE IF NOT EXISTS tournaments(round_id INTEGER PRIMARY KEY REFERENCES tasting_rounds(id),stage INTEGER NOT NULL DEFAULT 1,champion_id INTEGER REFERENCES bourbons(id));
 CREATE TABLE IF NOT EXISTS bracket_games(round_id INTEGER NOT NULL REFERENCES tournaments(round_id),stage INTEGER NOT NULL,slot INTEGER NOT NULL,a INTEGER NOT NULL REFERENCES bourbons(id),b INTEGER REFERENCES bourbons(id),matchup_id INTEGER UNIQUE REFERENCES matchups(id),winner_id INTEGER REFERENCES bourbons(id),PRIMARY KEY(round_id,stage,slot));
 `);
+db.exec(`
+CREATE TRIGGER IF NOT EXISTS attendance_limit BEFORE INSERT ON attendance
+WHEN NOT EXISTS(SELECT 1 FROM attendance WHERE round_id=NEW.round_id AND user_id=NEW.user_id)
+AND (SELECT COUNT(*) FROM attendance WHERE round_id=NEW.round_id AND kind=NEW.kind)>=
+(SELECT CASE NEW.kind WHEN 'member' THEN member_limit ELSE guest_limit END FROM tasting_rounds WHERE id=NEW.round_id)
+BEGIN SELECT RAISE(ABORT,'Attendance capacity exceeded'); END;
+`);
 module.exports = db;

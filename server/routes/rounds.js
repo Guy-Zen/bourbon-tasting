@@ -69,7 +69,7 @@ router.post('/:id/activate', requireHost, (req, res) => {
   // Deactivate any other active rounds
   if(db.prepare("SELECT id FROM tasting_rounds WHERE status='active'").get()) return res.status(409).json({error:'Reveal the active round first'});
 
-  db.transaction(()=>{db.prepare("UPDATE tasting_rounds SET status = 'active' WHERE id = ?").run(round.id);if(round.host_tastes){const issue=require('../participation').join({...round,status:'active'},req.user);if(issue)throw Error(issue)}})();
+  db.transaction(()=>{db.prepare("UPDATE tasting_rounds SET status = 'active' WHERE id = ?").run(round.id);if(round.host_tastes){const actualHost=db.prepare('SELECT * FROM users WHERE id=?').get(round.host_id)||req.user;const issue=require('../participation').join({...round,status:'active'},actualHost);if(issue)throw Error(issue)}})();
   const updated = db.prepare('SELECT * FROM tasting_rounds WHERE id = ?').get(round.id);
   res.json(updated);
 });
@@ -80,6 +80,7 @@ router.post('/:id/reveal', requireHost, (req, res) => {
   if (!round) return res.status(404).json({ error: 'Round not found' });
   if (round.status !== 'active') return res.status(400).json({ error: 'Round must be active to reveal' });
 
+  if(!db.prepare('SELECT 1 FROM attendance WHERE round_id=?').get(round.id))return res.status(409).json({error:'At least one taster must participate'});
   if(db.prepare('SELECT 1 FROM tournaments WHERE round_id=? AND champion_id IS NULL').get(round.id))return res.status(409).json({error:'Finish the tournament before revealing'});
   db.prepare("UPDATE tasting_rounds SET status = 'revealed' WHERE id = ?").run(round.id);
   require('../backup').backup().catch(e=>console.error('Backup failed:',e.message));
@@ -102,9 +103,9 @@ router.get('/:id/results', requireAuth, (req, res) => {
 
   const results = bourbons.map(bourbon => {
     const scores = db.prepare(`
-      SELECT s.rating, s.notes, COALESCE(g.display_name,u.username) AS username
+      SELECT s.rating, s.notes, COALESCE(g.display_name,h.display_name,u.username) AS username
       FROM scores s
-      JOIN users u ON s.user_id = u.id LEFT JOIN guest_profiles g ON g.user_id=u.id
+      JOIN users u ON s.user_id = u.id LEFT JOIN guest_profiles g ON g.user_id=u.id LEFT JOIN guest_hosts h ON h.user_id=u.id
       WHERE s.bourbon_id = ?
     `).all(bourbon.id);
 

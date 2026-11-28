@@ -58,14 +58,17 @@ router.post('/guest', async (req,res,next)=>{
  const token=uuidv4();
  const user=db.transaction(()=>{
  const count=host?db.prepare('SELECT COUNT(*) n FROM guest_hosts').get().n:db.prepare('SELECT COUNT(*) n FROM guest_profiles WHERE round_id=?').get(round.id).n;
- const display=name.trim() || 'Guest '+(count+1);
+ const used=new Set(host?[]:db.prepare('SELECT display_name FROM guest_profiles WHERE round_id=?').all(round.id).map(x=>x.display_name.toLowerCase()));
+ let n=1;while(used.has(('Guest '+n).toLowerCase()))n++;
+ const display=name.trim() || (host?'Guest Host':'Guest '+n);
+ if(used.has(display.toLowerCase()))throw Error('Guest name already in use');
  const username=display+' ['+crypto.randomUUID()+']';
  const id=db.prepare("INSERT INTO users(username,password_hash,role) VALUES(?,?,'taster')").run(username,hash).lastInsertRowid;
  if(host){db.prepare('INSERT INTO guest_hosts VALUES(?,?)').run(id,display)}else{db.prepare('INSERT INTO guest_profiles VALUES(?,?,?)').run(id,display,round.id);const issue=require('../participation').join(db.prepare('SELECT * FROM tasting_rounds WHERE id=?').get(round.id),{id,username});if(issue)throw Error(issue)}
- db.prepare('INSERT INTO sessions(user_id,token,expires_at) VALUES(?,?,?)').run(id,token,Math.floor(Date.now()/1000)+86400);
+ db.prepare('INSERT INTO sessions(user_id,token,expires_at) VALUES(?,?,?)').run(id,token,Math.floor(Date.now()/1000)+(host?604800:86400));
  return {id,username,displayName:display,role:'taster',canHost:host===true};
  })();
  res.json({token,user});
- } catch(e){if(e.message.startsWith('No guest seats')||e.message==='Tasting is not active')return res.status(409).json({error:e.message});next(e)}
+ } catch(e){if(e.message.startsWith('No guest seats')||e.message==='Tasting is not active'||e.message==='Guest name already in use')return res.status(409).json({error:e.message});next(e)}
 });
 module.exports = router;
